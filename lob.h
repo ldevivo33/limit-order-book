@@ -29,11 +29,19 @@ struct PriceLevel {
 
 class LimitOrderBook {
 public:
+    struct BestLevel {
+        bool exists{false};
+        int64_t price{0};
+        int64_t qty{0};
+    };
+
     int64_t add_order(const std::string& ticker, Side side, int64_t quantity, int64_t price);
     void cancel_order(int64_t order_id);
     void execute_orders();
 
     const Order* get_order(int64_t order_id) const;
+    BestLevel best_bid(const std::string& ticker) const;
+    BestLevel best_ask(const std::string& ticker) const;
 
 private:
     struct TickerBook {

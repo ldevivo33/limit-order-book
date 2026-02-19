@@ -30,7 +30,19 @@ int64_t LimitOrderBook::add_order(const std::string& ticker, Side side, int64_t 
 void LimitOrderBook::cancel_order(int64_t order_id) {
     auto it = orders_.find(order_id);
     if (it == orders_.end()) return;
-    it->second->active = false; // lazy removal from level
+    Order* o = it->second.get();
+    auto book_it = books_.find(o->ticker);
+    if (book_it != books_.end()) {
+        auto& tb = book_it->second;
+        if (o->side == Side::Buy) {
+            auto lvl_it = tb.bids.find(o->price);
+            if (lvl_it != tb.bids.end()) lvl_it->second.total_qty -= o->quantity;
+        } else {
+            auto lvl_it = tb.asks.find(o->price);
+            if (lvl_it != tb.asks.end()) lvl_it->second.total_qty -= o->quantity;
+        }
+    }
+    o->active = false; // lazy removal from level
 }
 
 void LimitOrderBook::execute_orders() {
@@ -83,6 +95,44 @@ const Order* LimitOrderBook::get_order(int64_t order_id) const {
     auto it = orders_.find(order_id);
     if (it == orders_.end()) return nullptr;
     return it->second.get();
+}
+
+LimitOrderBook::BestLevel LimitOrderBook::best_bid(const std::string& ticker) const {
+    BestLevel out;
+    auto book_it = books_.find(ticker);
+    if (book_it == books_.end()) return out;
+    for (const auto& kv : book_it->second.bids) {
+        const PriceLevel& lvl = kv.second;
+        if (lvl.total_qty <= 0) continue;
+        for (Order* o : lvl.queue) {
+            if (o->active && o->quantity > 0) {
+                out.exists = true;
+                out.price = kv.first;
+                out.qty = lvl.total_qty;
+                return out;
+            }
+        }
+    }
+    return out;
+}
+
+LimitOrderBook::BestLevel LimitOrderBook::best_ask(const std::string& ticker) const {
+    BestLevel out;
+    auto book_it = books_.find(ticker);
+    if (book_it == books_.end()) return out;
+    for (const auto& kv : book_it->second.asks) {
+        const PriceLevel& lvl = kv.second;
+        if (lvl.total_qty <= 0) continue;
+        for (Order* o : lvl.queue) {
+            if (o->active && o->quantity > 0) {
+                out.exists = true;
+                out.price = kv.first;
+                out.qty = lvl.total_qty;
+                return out;
+            }
+        }
+    }
+    return out;
 }
 
 Order* LimitOrderBook::front_active(PriceLevel& level) {
