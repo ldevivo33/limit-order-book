@@ -1,0 +1,13 @@
+# Build artifacts
+*.exe
+*.obj
+*.o
+*.pdb
+
+# Local toolchain
+toolchain/
+
+# VS/IDE noise
+.vs/
+.vscode/
+
